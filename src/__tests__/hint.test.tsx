@@ -5,11 +5,11 @@ import type { Board } from '@/types/tictactoe.types'
 
 describe('Hint', () => {
   beforeEach(() => {
-    jest.useFakeTimers()
+    vi.useFakeTimers()
     window.history.pushState({}, '', '/?character=bentley')
   })
   afterEach(() => {
-    jest.useRealTimers()
+    vi.useRealTimers()
     window.history.pushState({}, '', '/')
   })
 
@@ -35,13 +35,13 @@ describe('Hint', () => {
 
     fireEvent.click(marked[0])
     act(() => {
-      jest.advanceTimersByTime(300)
+      vi.advanceTimersByTime(300)
     })
     expect(document.querySelectorAll('[data-hint]')).toHaveLength(0)
     // Disabled while Bentley moves, available again on the player's turn
     expect(hint).toBeDisabled()
     act(() => {
-      jest.advanceTimersByTime(2000)
+      vi.advanceTimersByTime(2000)
     })
     expect(hint).toBeEnabled()
   })

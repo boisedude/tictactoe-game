@@ -1,5 +1,6 @@
 // Unit tests for AI strategies
 
+import { assert } from 'vitest'
 import { getAIMove } from '@/lib/aiStrategies'
 import {
   createEmptyBoard,
@@ -251,12 +252,10 @@ describe('aiStrategies', () => {
 
         // Minimax should evaluate center as optimal for first move
         // or corner - both are valid strategic openings
-        expect(move).not.toBeNull()
-        if (move) {
-          const isCenter = move.row === 1 && move.col === 1
-          const isCorner = CORNER_POSITIONS.some((c) => c.row === move.row && c.col === move.col)
-          expect(isCenter || isCorner).toBe(true)
-        }
+        assert(move !== null)
+        const isCenter = move.row === 1 && move.col === 1
+        const isCorner = CORNER_POSITIONS.some((c) => c.row === move.row && c.col === move.col)
+        expect(isCenter || isCorner).toBe(true)
       })
 
       it('should prefer corner or center when center is taken', () => {
@@ -268,12 +267,10 @@ describe('aiStrategies', () => {
 
         const move = getAIMove(board, 2, 'hard')
 
-        expect(move).not.toBeNull()
-        if (move) {
-          // When center is taken, corners are the best response
-          const isCorner = CORNER_POSITIONS.some((c) => c.row === move.row && c.col === move.col)
-          expect(isCorner).toBe(true)
-        }
+        assert(move !== null)
+        // When center is taken, corners are the best response
+        const isCorner = CORNER_POSITIONS.some((c) => c.row === move.row && c.col === move.col)
+        expect(isCorner).toBe(true)
       })
 
       it('should block corner trap with center response', () => {
@@ -336,11 +333,9 @@ describe('aiStrategies', () => {
 
         const move = getAIMove(board, 2, 'hard')
 
-        expect(move).not.toBeNull()
+        assert(move !== null)
         // Verify move is valid
-        if (move) {
-          expect(board[move.row][move.col]).toBeNull()
-        }
+        expect(board[move.row][move.col]).toBeNull()
       })
     })
 
@@ -432,11 +427,9 @@ describe('aiStrategies', () => {
 
         const move = getAIMove(board, 2, 'hard')
 
-        expect(move).not.toBeNull()
-        if (move) {
-          const isCorner = CORNER_POSITIONS.some((c) => c.row === move.row && c.col === move.col)
-          expect(isCorner).toBe(true)
-        }
+        assert(move !== null)
+        const isCorner = CORNER_POSITIONS.some((c) => c.row === move.row && c.col === move.col)
+        expect(isCorner).toBe(true)
       })
 
       it('should respond to corner opening strategically', () => {
@@ -461,17 +454,15 @@ describe('aiStrategies', () => {
 
         const move = getAIMove(board, 2, 'hard')
 
-        expect(move).not.toBeNull()
+        assert(move !== null)
         // Should make a strategic move - opposite corner is common
-        if (move) {
-          const isCornerOrEdge =
-            CORNER_POSITIONS.some((c) => c.row === move.row && c.col === move.col) ||
-            (move.row === 0 && move.col === 1) ||
-            (move.row === 1 && move.col === 0) ||
-            (move.row === 1 && move.col === 2) ||
-            (move.row === 2 && move.col === 1)
-          expect(isCornerOrEdge).toBe(true)
-        }
+        const isCornerOrEdge =
+          CORNER_POSITIONS.some((c) => c.row === move.row && c.col === move.col) ||
+          (move.row === 0 && move.col === 1) ||
+          (move.row === 1 && move.col === 0) ||
+          (move.row === 1 && move.col === 2) ||
+          (move.row === 2 && move.col === 1)
+        expect(isCornerOrEdge).toBe(true)
       })
     })
   })
