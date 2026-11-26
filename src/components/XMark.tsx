@@ -1,38 +1,45 @@
 /**
  * X Mark Component
- * Two strokes in the foreground colour, drawn in on placement
+ * Two chalk strokes, each drawn in about 130 ms when the mark is played.
+ * Three hand-drawn variants, so a board of X's looks written, not stamped.
  */
 
 import { memo } from 'react'
 import { cn } from '@/lib/utils'
 
 interface XMarkProps {
-  isAnimating?: boolean
+  /** Which of the hand-drawn variants to use (0, 1 or 2) */
+  variant?: number
+  /** Draw the strokes in when the mark mounts */
+  animate?: boolean
+  /** Faint outline of the player's mark on an empty square */
+  ghost?: boolean
   className?: string
 }
 
-// Stroke length for the dash animation (diagonal of the mark)
-const LINE_LENGTH = 85
+// Top-left to bottom-right first, then top-right to bottom-left, as people write it
+const VARIANTS: [string, string][] = [
+  ['M 25 23 Q 47 46 77 79', 'M 76 23 Q 53 50 24 79'],
+  ['M 22 28 Q 53 49 74 77', 'M 79 21 Q 49 46 27 76'],
+  ['M 28 21 Q 49 53 79 74', 'M 73 27 Q 46 52 21 75'],
+]
 
-export const XMark = memo(function XMark({ isAnimating = false, className }: XMarkProps) {
-  const dash = (animation: string) => ({
-    strokeDasharray: isAnimating ? LINE_LENGTH : 'none',
-    strokeDashoffset: isAnimating ? LINE_LENGTH : 0,
-    animation: isAnimating ? animation : 'none',
-  })
-
+export const XMark = memo(function XMark({ variant = 0, animate = false, ghost = false, className }: XMarkProps) {
+  const [first, second] = VARIANTS[variant % VARIANTS.length]
   return (
     <svg
       viewBox="0 0 100 100"
-      className={cn('h-full w-full text-foreground', className)}
+      className={cn('ttt-mark ttt-mark-x', ghost && 'ttt-ghost', className)}
       fill="none"
       stroke="currentColor"
-      strokeWidth="9"
       strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
     >
-      <line x1="20" y1="20" x2="80" y2="80" style={dash('draw-x-line1 0.25s ease-out forwards')} />
-      <line x1="80" y1="20" x2="20" y2="80" style={dash('draw-x-line2 0.25s ease-out 0.15s forwards')} />
+      <g filter="url(#ttt-chalk)">
+        <path d={first} pathLength={1} className={cn(animate && 'ttt-draw ttt-draw-x1')} />
+        <path d={second} pathLength={1} className={cn(animate && 'ttt-draw ttt-draw-x2')} />
+      </g>
     </svg>
   )
 })

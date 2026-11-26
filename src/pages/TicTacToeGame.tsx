@@ -3,7 +3,7 @@
  * Main game interface for Tic-Tac-Toe
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Board } from '@/components/Board'
 import { GameControls } from '@/components/GameControls'
 import { VictoryDialog } from '@/components/VictoryDialog'
@@ -29,6 +29,7 @@ import { countThreats } from '@/lib/tictactoeRules'
 import { getAIMove } from '@/lib/aiStrategies'
 import { ArrowLeftIcon, VolumeIcon, VolumeOffIcon, HelpIcon } from '@shared/icons'
 import { STORAGE_KEY_TUTORIAL_COMPLETED } from '@/lib/storageKeys'
+import { GAME_OVER_DIALOG_DELAY_MS } from '@/constants/gameConstants'
 import type { Board as BoardType, Difficulty, Position } from '@/types/tictactoe.types'
 
 const DIFFICULTY_TO_ID = { easy: 'bella', medium: 'coop', hard: 'bentley' } as const
@@ -36,7 +37,7 @@ const DIFFICULTY_TO_ID = { easy: 'bella', medium: 'coop', hard: 'bentley' } as c
 export function TicTacToeGame() {
   const {
     gameState,
-    isAnimating,
+    isThinking,
     handleCellClick,
     startNewGame,
     undoMove,
@@ -72,53 +73,37 @@ export function TicTacToeGame() {
       return false
     }
   })
-  const [prevStatus, setPrevStatus] = useState(gameState.status)
-  // Detect game end - setState in effect is intentional here as we're responding to game status changes
+  // Record each finished game once: sound, stats, Bentley's tally.
+  const recordedBoardRef = useRef<BoardType | null>(null)
   useEffect(() => {
-    if (prevStatus === 'playing' && gameState.status !== 'playing') {
-      const totalMoves = gameState.moveHistory.length
-      const isAgainstBentley = gameState.difficulty === 'hard'
+    if (gameState.status === 'playing' || recordedBoardRef.current === gameState.board) return
+    recordedBoardRef.current = gameState.board
+    const totalMoves = gameState.moveHistory.length
+    const isAgainstBentley = gameState.difficulty === 'hard'
+    // A perfect game: the opponent never had two in a row
+    const isPerfect = countThreats(gameState.board, 2) === 0
 
-      // Check if it was a perfect game (AI never had 2 in a row)
-      const isPerfect = countThreats(gameState.board, 2) === 0
-
-      if (gameState.status === 'won') {
-        if (gameState.winner === 1) {
-          // Player wins
-          playVictory()
-          recordWin(totalMoves, isPerfect)
-          if (isAgainstBentley) {
-            recordBentleyWin(totalMoves)
-          }
-        } else if (gameState.winner === 2) {
-          // AI wins
-          playDefeat()
-          recordLoss()
-          if (isAgainstBentley) {
-            recordBentleyLoss(totalMoves)
-          }
-        }
-      } else if (gameState.status === 'draw') {
-        playDraw()
-        recordDraw()
-        if (isAgainstBentley) {
-          recordBentleyTie(totalMoves)
-        }
+    if (gameState.status === 'won') {
+      if (gameState.winner === 1) {
+        playVictory()
+        recordWin(totalMoves, isPerfect)
+        if (isAgainstBentley) recordBentleyWin(totalMoves)
+      } else if (gameState.winner === 2) {
+        playDefeat()
+        recordLoss()
+        if (isAgainstBentley) recordBentleyLoss(totalMoves)
       }
-
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShowVictoryDialog(true)
+    } else if (gameState.status === 'draw') {
+      playDraw()
+      recordDraw()
+      if (isAgainstBentley) recordBentleyTie(totalMoves)
     }
-
-     
-    setPrevStatus(gameState.status)
   }, [
     gameState.status,
     gameState.winner,
     gameState.moveHistory.length,
     gameState.board,
     gameState.difficulty,
-    prevStatus,
     playVictory,
     playDefeat,
     playDraw,
@@ -129,6 +114,13 @@ export function TicTacToeGame() {
     recordBentleyLoss,
     recordBentleyTie,
   ])
+
+  // The game-over dialog opens once the last mark and the winning stroke are drawn.
+  useEffect(() => {
+    if (gameState.status === 'playing') return
+    const timer = setTimeout(() => setShowVictoryDialog(true), GAME_OVER_DIALOG_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [gameState.status])
 
   // Play sound when moves are made
   useEffect(() => {
@@ -206,7 +198,6 @@ export function TicTacToeGame() {
     gameState.status === 'playing' &&
     gameState.mode === 'pvc' &&
     gameState.currentPlayer === 1 &&
-    !isAnimating &&
     hintPosition === null
   const handleHint = useCallback(() => {
     if (!canHint) return
@@ -277,7 +268,7 @@ export function TicTacToeGame() {
       </header>
 
       <main className="arcade-stage">
-        <div className="arcade-score" aria-live="polite">
+        <div className="arcade-score" role="status" aria-live="polite">
           <div>
             <strong>{stats.wins}</strong>
             You
@@ -285,9 +276,12 @@ export function TicTacToeGame() {
           <div className="arcade-turn" data-active={turnActive}>
             {turnText}
           </div>
-          <div>
-            <strong>{stats.losses}</strong>
-            {opponent}
+          <div className="arcade-player">
+            <img className="arcade-avatar" data-character={character.id} src={character.avatar} alt="" />
+            <div>
+              <strong>{stats.losses}</strong>
+              {opponent}
+            </div>
           </div>
         </div>
 
@@ -297,7 +291,7 @@ export function TicTacToeGame() {
             onCellClick={handleCellClick}
             isLastPlaced={isLastPlaced}
             isWinningPosition={isWinningPosition}
-            disabled={isAnimating || gameState.status !== 'playing' || gameState.currentPlayer !== 1}
+            disabled={isThinking || gameState.status !== 'playing' || gameState.currentPlayer !== 1}
             winningLine={gameState.winningLine}
             hint={hintPosition}
           />
@@ -315,7 +309,6 @@ export function TicTacToeGame() {
           canUndo={canUndo}
           onHint={handleHint}
           canHint={canHint}
-          disabled={isAnimating}
         />
       </main>
 

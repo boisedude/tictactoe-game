@@ -30,7 +30,7 @@ interface TutorialStep {
   image?: React.ReactNode
 }
 
-const tile = 'flex h-10 w-10 items-center justify-center rounded-md border bg-card'
+const tile = 'ttt-tile h-10 w-10'
 
 function MiniBoard({ cells }: { cells: React.ReactNode[] }) {
   return (

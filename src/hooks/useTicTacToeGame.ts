@@ -7,18 +7,18 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 import type { GameState, Difficulty, Position, Move, UndoSnapshot } from '@/types/tictactoe.types'
 import { createInitialGameState, placeMark, checkGameOver, isEmpty } from '@/lib/tictactoeRules'
 import { getAIMove } from '@/lib/aiStrategies'
-import { AI_MOVE_DELAY_MS, MOVE_ANIMATION_DELAY_MS } from '@/constants/gameConstants'
+import { AI_REPLY_MIN_MS } from '@/constants/gameConstants'
 
 export function useTicTacToeGame(initialDifficulty: Difficulty = 'medium') {
   const [gameState, setGameState] = useState<GameState>(() =>
     createInitialGameState('pvc', initialDifficulty)
   )
-  const [lastPlacedPosition, setLastPlacedPosition] = useState<Position | null>(null)
-  const [isAnimating, setIsAnimating] = useState(false)
 
   const aiMoveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const animationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // True from the player's move until the opponent's reply lands
   const aiMoveScheduledRef = useRef(false)
+  // When the player last moved, so the reply can land no sooner than AI_REPLY_MIN_MS after it
+  const playerMovedAtRef = useRef(0)
 
   // Cleanup on unmount
   useEffect(() => {
@@ -26,150 +26,113 @@ export function useTicTacToeGame(initialDifficulty: Difficulty = 'medium') {
       if (aiMoveTimeoutRef.current) {
         clearTimeout(aiMoveTimeoutRef.current)
       }
-      if (animationTimeoutRef.current) {
-        clearTimeout(animationTimeoutRef.current)
-      }
     }
   }, [])
 
-  // Handle AI move when it's AI's turn (Player 2 = O)
+  // The opponent (player 2 = O) replies. The search runs in the next task, so
+  // the player's mark is on the board and drawing first; the reply then lands
+  // AI_REPLY_MIN_MS after the player's move, or as soon as the search is done
+  // if it took longer.
   useEffect(() => {
-    if (
-      gameState.currentPlayer === 2 &&
-      gameState.status === 'playing' &&
-      gameState.mode === 'pvc' &&
-      !isAnimating &&
-      !aiMoveScheduledRef.current
-    ) {
-      aiMoveScheduledRef.current = true
-
-      aiMoveTimeoutRef.current = setTimeout(() => {
-        try {
-          const aiPosition = getAIMove(gameState.board, 2, gameState.difficulty)
-
-          if (aiPosition) {
-            setIsAnimating(true)
-            setLastPlacedPosition(aiPosition)
-
-            animationTimeoutRef.current = setTimeout(() => {
-              setGameState((prevState) => {
-                try {
-                  const newBoard = placeMark(prevState.board, aiPosition, 2)
-
-                  const move: Move = {
-                    position: aiPosition,
-                    player: 2,
-                  }
-
-                  const gameOver = checkGameOver(newBoard)
-                  const nextPlayer = prevState.currentPlayer === 1 ? 2 : 1
-
-                  return {
-                    ...prevState,
-                    board: newBoard,
-                    currentPlayer: nextPlayer,
-                    status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
-                    winner: gameOver.winner,
-                    winningLine: gameOver.winningLine,
-                    moveHistory: [...prevState.moveHistory, move],
-                    lastMove: move,
-                  }
-                } catch {
-                  // AI move execution failed - return previous state
-                  return prevState
-                }
-              })
-              setIsAnimating(false)
-              animationTimeoutRef.current = null
-            }, MOVE_ANIMATION_DELAY_MS)
-          }
-          aiMoveScheduledRef.current = false
-        } catch {
-          // AI move calculation failed - reset animation state
-          setIsAnimating(false)
-          aiMoveScheduledRef.current = false
-        }
-      }, AI_MOVE_DELAY_MS)
+    if (gameState.currentPlayer !== 2 || gameState.status !== 'playing' || gameState.mode !== 'pvc') {
+      return
     }
+    aiMoveScheduledRef.current = true
+    const board = gameState.board
+    const difficulty = gameState.difficulty
+
+    aiMoveTimeoutRef.current = setTimeout(() => {
+      let aiPosition: Position | null = null
+      try {
+        aiPosition = getAIMove(board, 2, difficulty)
+      } catch {
+        aiPosition = null
+      }
+      if (!aiPosition) {
+        aiMoveScheduledRef.current = false
+        return
+      }
+      const position = aiPosition
+      const wait = Math.max(0, AI_REPLY_MIN_MS - (Date.now() - playerMovedAtRef.current))
+      aiMoveTimeoutRef.current = setTimeout(() => {
+        aiMoveTimeoutRef.current = null
+        aiMoveScheduledRef.current = false
+        setGameState((prevState) => {
+          if (prevState.board !== board) return prevState
+          try {
+            const newBoard = placeMark(prevState.board, position, 2)
+            const move: Move = { position, player: 2 }
+            const gameOver = checkGameOver(newBoard)
+            return {
+              ...prevState,
+              board: newBoard,
+              currentPlayer: 1,
+              status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
+              winner: gameOver.winner,
+              winningLine: gameOver.winningLine,
+              moveHistory: [...prevState.moveHistory, move],
+              lastMove: move,
+            }
+          } catch {
+            return prevState
+          }
+        })
+      }, wait)
+    }, 0)
 
     return () => {
       if (aiMoveTimeoutRef.current) {
         clearTimeout(aiMoveTimeoutRef.current)
         aiMoveTimeoutRef.current = null
       }
+      aiMoveScheduledRef.current = false
     }
-  }, [
-    gameState.currentPlayer,
-    gameState.status,
-    gameState.mode,
-    gameState.board,
-    gameState.difficulty,
-    isAnimating,
-  ])
+  }, [gameState.currentPlayer, gameState.status, gameState.mode, gameState.board, gameState.difficulty])
 
   /**
-   * Handles clicking on a cell to place a mark
+   * Places the player's mark at once; the mark draws itself on the new position.
    */
   const handleCellClick = useCallback(
     (row: number, col: number) => {
-      // Can't place mark if not player's turn, game over, or animating
-      if (isAnimating || gameState.status !== 'playing' || gameState.currentPlayer !== 1) {
+      if (gameState.status !== 'playing' || gameState.currentPlayer !== 1) {
         return
       }
-
       const position = { row, col }
-
-      // Can't place mark on occupied cell
       if (!isEmpty(gameState.board, position)) {
         return
       }
+      playerMovedAtRef.current = Date.now()
 
-      // Place the mark
-      setIsAnimating(true)
-      setLastPlacedPosition(position)
-
-      animationTimeoutRef.current = setTimeout(() => {
-        setGameState((prevState) => {
-          try {
-            // Save undo snapshot before player move (deep copy board)
-            const undoSnapshot: UndoSnapshot = {
-              board: prevState.board.map(row => [...row]),
-              currentPlayer: prevState.currentPlayer,
-              moveHistory: [...prevState.moveHistory],
-              lastMove: prevState.lastMove,
-            }
-
-            const newBoard = placeMark(prevState.board, position, 1)
-
-            const move: Move = {
-              position,
-              player: 1,
-            }
-
-            const gameOver = checkGameOver(newBoard)
-            const nextPlayer = prevState.currentPlayer === 1 ? 2 : 1
-
-            return {
-              ...prevState,
-              board: newBoard,
-              currentPlayer: nextPlayer,
-              status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
-              winner: gameOver.winner,
-              winningLine: gameOver.winningLine,
-              moveHistory: [...prevState.moveHistory, move],
-              lastMove: move,
-              undoHistory: [...prevState.undoHistory, undoSnapshot],
-            }
-          } catch {
-            // Move execution failed - return previous state
-            return prevState
+      setGameState((prevState) => {
+        if (prevState.board !== gameState.board) return prevState
+        try {
+          // Save undo snapshot before player move (deep copy board)
+          const undoSnapshot: UndoSnapshot = {
+            board: prevState.board.map((r) => [...r]),
+            currentPlayer: prevState.currentPlayer,
+            moveHistory: [...prevState.moveHistory],
+            lastMove: prevState.lastMove,
           }
-        })
-        setIsAnimating(false)
-        animationTimeoutRef.current = null
-      }, MOVE_ANIMATION_DELAY_MS)
+          const newBoard = placeMark(prevState.board, position, 1)
+          const move: Move = { position, player: 1 }
+          const gameOver = checkGameOver(newBoard)
+          return {
+            ...prevState,
+            board: newBoard,
+            currentPlayer: 2,
+            status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
+            winner: gameOver.winner,
+            winningLine: gameOver.winningLine,
+            moveHistory: [...prevState.moveHistory, move],
+            lastMove: move,
+            undoHistory: [...prevState.undoHistory, undoSnapshot],
+          }
+        } catch {
+          return prevState
+        }
+      })
     },
-    [gameState.board, gameState.status, gameState.currentPlayer, isAnimating]
+    [gameState.board, gameState.status, gameState.currentPlayer]
   )
 
   /**
@@ -181,15 +144,9 @@ export function useTicTacToeGame(initialDifficulty: Difficulty = 'medium') {
       clearTimeout(aiMoveTimeoutRef.current)
       aiMoveTimeoutRef.current = null
     }
-    if (animationTimeoutRef.current) {
-      clearTimeout(animationTimeoutRef.current)
-      animationTimeoutRef.current = null
-    }
     aiMoveScheduledRef.current = false
 
     setGameState(createInitialGameState('pvc', difficulty ?? gameState.difficulty))
-    setLastPlacedPosition(null)
-    setIsAnimating(false)
   }, [gameState.difficulty])
 
   /**
@@ -208,8 +165,8 @@ export function useTicTacToeGame(initialDifficulty: Difficulty = 'medium') {
    * In PvP mode: Undo single move
    */
   const undoMove = useCallback(() => {
-    // Don't allow undo during animation or AI thinking
-    if (isAnimating || aiMoveScheduledRef.current) {
+    // Don't allow undo while the opponent is replying
+    if (aiMoveScheduledRef.current) {
       return
     }
 
@@ -244,23 +201,15 @@ export function useTicTacToeGame(initialDifficulty: Difficulty = 'medium') {
         winningLine: undefined,
       }
     })
-
-    // Clear last placed position visual
-    setLastPlacedPosition(null)
-  }, [isAnimating])
+  }, [])
 
   /**
-   * Checks if a position is the last placed mark
+   * Checks if a position holds the last mark played
    */
+  const lastPosition = gameState.lastMove?.position
   const isLastPlaced = useCallback(
-    (row: number, col: number): boolean => {
-      return (
-        lastPlacedPosition !== null &&
-        lastPlacedPosition.row === row &&
-        lastPlacedPosition.col === col
-      )
-    },
-    [lastPlacedPosition]
+    (row: number, col: number): boolean => lastPosition?.row === row && lastPosition?.col === col,
+    [lastPosition]
   )
 
   /**
@@ -283,12 +232,15 @@ export function useTicTacToeGame(initialDifficulty: Difficulty = 'medium') {
   const canUndo =
     gameState.status === 'playing' &&
     gameState.undoHistory.length > 0 &&
-    !isAnimating &&
     (gameState.mode === 'pvp' || gameState.currentPlayer === 1)
+
+  // The opponent is choosing a reply; the board waits
+  const isThinking =
+    gameState.mode === 'pvc' && gameState.status === 'playing' && gameState.currentPlayer === 2
 
   return {
     gameState,
-    isAnimating,
+    isThinking,
     handleCellClick,
     startNewGame,
     changeDifficulty,

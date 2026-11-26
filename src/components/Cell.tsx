@@ -1,6 +1,8 @@
 /**
  * Tic-Tac-Toe Cell Component
- * A matte card-coloured square with a hairline border
+ * One square of the slate: a full-square tap target holding a chalk mark,
+ * a faint ghost of your X on hover, the brass hint ring, and a brass dust
+ * wash on the last move.
  */
 
 import { memo } from 'react'
@@ -16,7 +18,7 @@ interface CellProps {
   onClick: (row: number, col: number) => void
   isLastPlaced: boolean
   isWinning: boolean
-  /** Suggested by a hint: a static sagebrush ring */
+  /** Suggested by a hint: a static brass ring */
   isHint?: boolean
   disabled?: boolean
 }
@@ -44,17 +46,13 @@ export const Cell = memo(function Cell({
   const ariaLabel = `Cell ${colLetter}${rowNumber}, ${cellState}${isLastPlaced ? ', last move' : ''}${isWinning ? ', winning position' : ''}${isHint ? ', suggested by hint' : ''}`
 
   const canInteract = !disabled && value === null
+  // A Latin square, so no two neighbouring squares share a hand-drawn variant
+  const variant = (row + 2 * col) % 3
 
   return (
     <button
       type="button"
-      className={cn(
-        'flex aspect-square w-full items-center justify-center rounded-md border bg-card p-[18%]',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        canInteract ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
-        isWinning && 'border-primary',
-        isHint && 'ttt-hint'
-      )}
+      className={cn('ttt-cell', canInteract && 'ttt-cell-open', isLastPlaced && 'ttt-cell-last')}
       data-hint={isHint || undefined}
       onClick={handleClick}
       disabled={disabled || value !== null}
@@ -63,8 +61,10 @@ export const Cell = memo(function Cell({
       data-row={row}
       data-col={col}
     >
-      {value === 1 && <XMark isAnimating={isLastPlaced} />}
-      {value === 2 && <OMark isAnimating={isLastPlaced} />}
+      {isHint && <span className="ttt-hint-ring arcade-hint" aria-hidden="true" />}
+      {value === 1 && <XMark variant={variant} animate />}
+      {value === 2 && <OMark variant={variant} animate />}
+      {value === null && canInteract && <XMark variant={variant} ghost />}
     </button>
   )
 })

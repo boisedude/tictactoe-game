@@ -7,11 +7,14 @@
 // AI Configuration
 // =============================================================================
 
-/** Delay before AI makes a move (ms) */
-export const AI_MOVE_DELAY_MS = 500
+/**
+ * The opponent's reply lands no sooner than this after the player's move (ms).
+ * The search is near instant, so this is the whole pause; a slower search is not padded.
+ */
+export const AI_REPLY_MIN_MS = 600
 
-/** Delay for move animation (ms) */
-export const MOVE_ANIMATION_DELAY_MS = 150
+/** The game-over dialog waits for the last mark and the winning stroke to finish drawing (ms) */
+export const GAME_OVER_DIALOG_DELAY_MS = 750
 
 // =============================================================================
 // Scoring Values for Minimax AI
@@ -58,8 +61,3 @@ export const EDGE_POSITIONS = [
   { row: 1, col: 2 },
   { row: 2, col: 1 },
 ]
-
-// =============================================================================
-// Animation Configuration
-// =============================================================================
-

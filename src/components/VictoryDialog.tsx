@@ -1,9 +1,9 @@
 /**
  * Victory Dialog Component
- * Character art, a one-line result, one catchphrase, and the session record
+ * Character art, a one-line result, one catchphrase, and the stats line
  */
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import type React from 'react'
 import {
   Dialog,
@@ -41,19 +41,15 @@ export function VictoryDialog({
   stats,
 }: VictoryDialogProps) {
   const isDraw = winner === null
-  const [catchphrase, setCatchphrase] = useState('')
-
-  // Math.random() runs in an effect, not during render, to keep render pure
-  useEffect(() => {
-    if (!open) return
+  // Picked once when the dialog mounts; it is mounted fresh for each finished game
+  const [catchphrase] = useState(() => {
     const lines = isDraw
       ? DRAW_LINES
       : winner === 1
         ? character.catchphrases.playerWins
         : character.catchphrases.characterWins
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCatchphrase(lines[Math.floor(Math.random() * lines.length)])
-  }, [open, isDraw, winner, character])
+    return lines[Math.floor(Math.random() * lines.length)]
+  })
 
   const art = winner === 1 ? character.loseImage : winner === 2 ? character.winImage : character.playAgainImage
 

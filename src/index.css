@@ -27,57 +27,6 @@
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
-
-  /* Animations: only the mark-draw set */
-  --animate-draw-x-line1: draw-x-line1 0.25s ease-out forwards;
-  --animate-draw-x-line2: draw-x-line2 0.25s ease-out 0.15s forwards;
-  --animate-draw-o: draw-o 0.4s ease-out forwards;
-  --animate-winning-line: winning-line 0.6s ease-out forwards;
-
-  /* Keyframes */
-
-  @keyframes draw-x-line1 {
-    0% {
-      stroke-dashoffset: 85;
-      opacity: 0.3;
-    }
-    100% {
-      stroke-dashoffset: 0;
-      opacity: 1;
-    }
-  }
-
-  @keyframes draw-x-line2 {
-    0% {
-      stroke-dashoffset: 85;
-      opacity: 0.3;
-    }
-    100% {
-      stroke-dashoffset: 0;
-      opacity: 1;
-    }
-  }
-
-  @keyframes draw-o {
-    0% {
-      stroke-dashoffset: 220;
-      opacity: 0.3;
-    }
-    100% {
-      stroke-dashoffset: 0;
-      opacity: 1;
-    }
-  }
-
-  @keyframes winning-line {
-    0% {
-      stroke-dashoffset: 1;
-    }
-    100% {
-      stroke-dashoffset: 0;
-    }
-  }
-
 }
 
 @layer base {
@@ -86,10 +35,182 @@
   }
 }
 
-/* Hint: a static sagebrush ring on the suggested square. Nothing moves. */
-@layer components {
-  .ttt-hint {
-    border-color: hsl(var(--primary));
-    box-shadow: inset 0 0 0 2px hsl(var(--primary));
+/*
+ * Tic-tac-toe is the game people draw, so the board is a small school slate
+ * lying on the felt: a walnut frame, a matte charcoal slate with a little
+ * chalk dust on it, and the grid and the marks in chalk.
+ */
+:root {
+  --ttt-chalk-x: #f2ebdc;      /* your X: warm white chalk */
+  --ttt-chalk-o: #e9a6b2;      /* the opponent's O: pink chalk, darker in value than the white */
+  --ttt-chalk-grid: #e7e2d4;
+  --ttt-chalk-strike: hsl(44 80% 63%); /* brass-yellow chalk */
+}
+
+/*
+ * The board is a small object, so the column narrows to it: score strip,
+ * slate and controls share about 30rem on a laptop and the full width on a phone.
+ */
+.arcade-stage {
+  --arcade-col: clamp(17.5rem, min(calc(100dvw - 2rem), calc(100dvh - 14.5rem)), 30rem);
+}
+
+.ttt-frame {
+  padding: 0.625rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(145deg, #5f3d24, #432a17 70%, #3b2414);
+  box-shadow: var(--arcade-board-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -2px 3px rgba(0, 0, 0, 0.3);
+}
+
+@media (min-width: 640px) {
+  .ttt-frame { padding: 0.875rem; }
+}
+
+.ttt-slate {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  overflow: hidden;
+  background-color: #282c2b;
+  background-image:
+    /* chalk dust: a very fine pale grain */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.95  0 0 0 0 0.94  0 0 0 0 0.9  0 0 0 0.11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    /* old eraser passes, barely there */
+    radial-gradient(60% 22% at 30% 28%, rgba(235, 230, 215, 0.045), transparent 70%),
+    radial-gradient(55% 20% at 68% 74%, rgba(235, 230, 215, 0.04), transparent 70%),
+    /* light from the lamp above, falling off to the frame */
+    radial-gradient(120% 100% at 45% 25%, #303533, #242827 70%, #1f2221);
+  /* a hairline and a little shade where the slate meets the frame */
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 2px 5px rgba(0, 0, 0, 0.45);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ttt-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.ttt-grid,
+.ttt-strike {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ttt-grid {
+  color: var(--ttt-chalk-grid);
+  opacity: 0.75;
+  stroke-width: 4.6;
+}
+
+.ttt-strike {
+  color: var(--ttt-chalk-strike);
+  stroke-width: 10;
+}
+
+.ttt-cells {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+}
+
+/* Each square is a full tap target; the slate shows through. */
+.ttt-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ttt-cell-open { cursor: pointer; }
+
+.ttt-cell:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px hsl(var(--ring));
+  border-radius: 0.375rem;
+}
+
+/* Last move: a small brass chalk dot in the corner of the square */
+.ttt-cell-last::after {
+  content: "";
+  position: absolute;
+  right: 11%;
+  bottom: 11%;
+  width: 6%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, hsl(44 80% 70%), hsl(var(--primary)) 70%);
+  opacity: 0.9;
+}
+
+.ttt-cell > .ttt-mark {
+  width: 100%;
+  height: 100%;
+}
+
+.ttt-mark-x { color: var(--ttt-chalk-x); stroke-width: 8.5; }
+.ttt-mark-o { color: var(--ttt-chalk-o); stroke-width: 8; }
+
+/* The ghost of your X on an empty square, on devices that hover */
+.ttt-ghost { opacity: 0; }
+
+@media (hover: hover) {
+  .ttt-cell-open:hover .ttt-ghost { opacity: 0.16; }
+}
+
+/* Hint: the shared brass ring, inset so it clears the chalk lines. Square, so it never reads as an O. */
+.ttt-hint-ring {
+  position: absolute;
+  inset: 10%;
+  border-radius: 0.375rem;
+  pointer-events: none;
+}
+
+/*
+ * Chalk is drawn stroke by stroke on the new position: the O in 220 ms, the X
+ * in two strokes of 130 ms, the winning stroke in 300 ms once the last mark is down.
+ * Each path has pathLength 1; the dash starts just past its end so no cap shows early.
+ */
+.ttt-draw {
+  stroke-dasharray: 1 2;
+  animation: ttt-draw var(--ttt-dur, 220ms) cubic-bezier(0.35, 0.6, 0.45, 1) var(--ttt-delay, 0ms) both;
+}
+
+.ttt-draw-o { --ttt-dur: 220ms; }
+.ttt-draw-x1 { --ttt-dur: 130ms; }
+.ttt-draw-x2 { --ttt-dur: 130ms; --ttt-delay: 130ms; }
+.ttt-draw-strike { --ttt-dur: 300ms; --ttt-delay: 260ms; }
+
+@keyframes ttt-draw {
+  from { stroke-dashoffset: 1.03; }
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ttt-draw {
+    animation: none !important;
+    stroke-dasharray: none;
   }
+}
+
+/* The tutorial's small boards are the same slate */
+.ttt-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  background: #282c2b;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 0 3px #4d311c;
 }
