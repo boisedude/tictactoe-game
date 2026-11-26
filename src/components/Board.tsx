@@ -15,6 +15,8 @@ interface BoardProps {
   isWinningPosition: (row: number, col: number) => boolean
   disabled?: boolean
   winningLine?: Position[] | null
+  /** Square suggested by a hint */
+  hint?: Position | null
 }
 
 // Centre-to-centre coordinates of the winning line, as a percentage of the grid
@@ -40,6 +42,7 @@ export const Board = memo(function Board({
   isWinningPosition,
   disabled = false,
   winningLine,
+  hint = null,
 }: BoardProps) {
   const lineCoords = getWinningLineCoords(winningLine)
 
@@ -64,6 +67,7 @@ export const Board = memo(function Board({
               onClick={onCellClick}
               isLastPlaced={isLastPlaced(rowIndex, colIndex)}
               isWinning={isWinningPosition(rowIndex, colIndex)}
+              isHint={hint !== null && hint.row === rowIndex && hint.col === colIndex}
               disabled={disabled}
             />
           ))

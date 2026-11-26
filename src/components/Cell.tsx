@@ -16,6 +16,8 @@ interface CellProps {
   onClick: (row: number, col: number) => void
   isLastPlaced: boolean
   isWinning: boolean
+  /** Suggested by a hint: a static sagebrush ring */
+  isHint?: boolean
   disabled?: boolean
 }
 
@@ -26,6 +28,7 @@ export const Cell = memo(function Cell({
   onClick,
   isLastPlaced,
   isWinning,
+  isHint = false,
   disabled = false,
 }: CellProps) {
   const handleClick = () => {
@@ -38,7 +41,7 @@ export const Cell = memo(function Cell({
   const colLetter = String.fromCharCode(65 + col) // A, B, C
   const rowNumber = row + 1 // 1, 2, 3
   const cellState = value === null ? 'empty' : value === 1 ? 'X' : 'O'
-  const ariaLabel = `Cell ${colLetter}${rowNumber}, ${cellState}${isLastPlaced ? ', last move' : ''}${isWinning ? ', winning position' : ''}`
+  const ariaLabel = `Cell ${colLetter}${rowNumber}, ${cellState}${isLastPlaced ? ', last move' : ''}${isWinning ? ', winning position' : ''}${isHint ? ', suggested by hint' : ''}`
 
   const canInteract = !disabled && value === null
 
@@ -49,8 +52,10 @@ export const Cell = memo(function Cell({
         'flex aspect-square w-full items-center justify-center rounded-md border bg-card p-[18%]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         canInteract ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
-        isWinning && 'border-primary'
+        isWinning && 'border-primary',
+        isHint && 'ttt-hint'
       )}
+      data-hint={isHint || undefined}
       onClick={handleClick}
       disabled={disabled || value !== null}
       aria-label={ariaLabel}

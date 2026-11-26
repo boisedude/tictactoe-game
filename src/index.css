@@ -85,3 +85,11 @@
     @apply border-border;
   }
 }
+
+/* Hint: a static sagebrush ring on the suggested square. Nothing moves. */
+@layer components {
+  .ttt-hint {
+    border-color: hsl(var(--primary));
+    box-shadow: inset 0 0 0 2px hsl(var(--primary));
+  }
+}

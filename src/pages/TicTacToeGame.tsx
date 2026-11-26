@@ -26,9 +26,10 @@ import { useGameAudio } from '@/hooks/useGameAudio'
 import { useCharacterSelection, getInitialDifficulty, hasCharacterParam } from '@/hooks/useCharacterSelection'
 import { useBentleyStats } from '@/hooks/useBentleyStats'
 import { countThreats } from '@/lib/tictactoeRules'
+import { getAIMove } from '@/lib/aiStrategies'
 import { ArrowLeftIcon, VolumeIcon, VolumeOffIcon, HelpIcon } from '@shared/icons'
 import { STORAGE_KEY_TUTORIAL_COMPLETED } from '@/lib/storageKeys'
-import type { Difficulty } from '@/types/tictactoe.types'
+import type { Board as BoardType, Difficulty, Position } from '@/types/tictactoe.types'
 
 const DIFFICULTY_TO_ID = { easy: 'bella', medium: 'coop', hard: 'bentley' } as const
 
@@ -50,6 +51,9 @@ export function TicTacToeGame() {
   const { recordBentleyWin, recordBentleyLoss, recordBentleyTie } = useBentleyStats()
 
   const [showVictoryDialog, setShowVictoryDialog] = useState(false)
+  // A hint belongs to the board it was asked for; a move, undo or new game
+  // replaces the board, which clears the mark.
+  const [hint, setHint] = useState<{ board: BoardType; position: Position } | null>(null)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
   // Initialize tutorial completed state from localStorage (state value not used, but setter is)
   const [, setTutorialCompleted] = useState(() => {
@@ -197,6 +201,20 @@ export function TicTacToeGame() {
     setShowTutorial(true)
   }, [])
 
+  const hintPosition = hint && hint.board === gameState.board ? hint.position : null
+  const canHint =
+    gameState.status === 'playing' &&
+    gameState.mode === 'pvc' &&
+    gameState.currentPlayer === 1 &&
+    !isAnimating &&
+    hintPosition === null
+  const handleHint = useCallback(() => {
+    if (!canHint) return
+    // Bentley's perfect search, from the player's side
+    const position = getAIMove(gameState.board, 1, 'hard')
+    if (position) setHint({ board: gameState.board, position })
+  }, [canHint, gameState.board])
+
   const opponent = character.name
   const turnText =
     gameState.status === 'won'
@@ -281,8 +299,13 @@ export function TicTacToeGame() {
             isWinningPosition={isWinningPosition}
             disabled={isAnimating || gameState.status !== 'playing' || gameState.currentPlayer !== 1}
             winningLine={gameState.winningLine}
+            hint={hintPosition}
           />
         </div>
+
+        <p className="sr-only" aria-live="polite">
+          {hintPosition ? `Hint: ${String.fromCharCode(65 + hintPosition.col)}${hintPosition.row + 1}` : ''}
+        </p>
 
         <GameControls
           onNewGame={handleNewGame}
@@ -290,6 +313,8 @@ export function TicTacToeGame() {
           onShowTutorial={handleShowTutorial}
           onUndo={undoMove}
           canUndo={canUndo}
+          onHint={handleHint}
+          canHint={canHint}
           disabled={isAnimating}
         />
       </main>
