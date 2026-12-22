@@ -166,7 +166,7 @@ describe('aiStrategies', () => {
 
     describe('Hard AI (minimax)', () => {
       it('should be deterministic for the same position', () => {
-        const board = createEmptyBoard()
+        const board = placeMark(createEmptyBoard(), { row: 0, col: 0 }, 1)
 
         const move1 = getAIMove(board, 2, 'hard')
         const move2 = getAIMove(board, 2, 'hard')

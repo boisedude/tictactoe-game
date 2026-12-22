@@ -116,8 +116,12 @@ export function TicTacToeGame() {
   }, [gameState.status])
 
   // Play sound when moves are made
+  const soundedMoveRef = useRef(gameState.lastMove)
   useEffect(() => {
-    if (gameState.lastMove) {
+    // A resumed game opens with its last move already played: no sound for that one
+    const isNew = gameState.lastMove !== soundedMoveRef.current
+    soundedMoveRef.current = gameState.lastMove
+    if (gameState.lastMove && isNew) {
       playMarkPlace()
     }
   }, [gameState.lastMove, playMarkPlace])

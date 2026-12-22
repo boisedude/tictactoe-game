@@ -94,6 +94,13 @@ function getHardMove(board: Board, aiPlayer: Player): Position | null {
   const emptyPositions = getEmptyPositions(board)
   if (emptyPositions.length === 0) return null
 
+  // Every opening draws with best play, so an empty board needs no search: he picks
+  // the centre or a corner, and his games do not all begin the same way.
+  if (emptyPositions.length === 9) {
+    const openings = [CENTER_POSITION, ...CORNER_POSITIONS]
+    return openings[Math.floor(Math.random() * openings.length)]
+  }
+
   let bestScore = -Infinity
   let bestMove: Position | null = null
 

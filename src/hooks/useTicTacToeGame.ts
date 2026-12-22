@@ -4,20 +4,36 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import type { GameState, Difficulty, Position, Move, UndoSnapshot } from '@/types/tictactoe.types'
-import { createInitialGameState, placeMark, checkGameOver, isEmpty } from '@/lib/tictactoeRules'
+import type { GameState, Difficulty, Position, Move } from '@/types/tictactoe.types'
+import { createInitialGameState, playMark, isEmpty } from '@/lib/tictactoeRules'
 import { getAIMove } from '@/lib/aiStrategies'
 import { AI_REPLY_MIN_MS } from '@/constants/gameConstants'
+import { clearSavedMoves, nextStarter, resumeSavedMoves, syncSavedMoves, type SavedMoves } from '@shared/savedGame'
+
+/** Rebuilds an unfinished game from its moves */
+function replay(difficulty: Difficulty, { starter, moves }: SavedMoves<Move>): GameState {
+  return moves.reduce((state, { position }) => {
+    if (!isEmpty(state.board, position)) throw new Error('Illegal move in saved game')
+    return playMark(state, position)
+  }, createInitialGameState('pvc', difficulty, starter))
+}
 
 export function useTicTacToeGame(initialDifficulty: Difficulty = 'medium') {
-  const [gameState, setGameState] = useState<GameState>(() =>
-    createInitialGameState('pvc', initialDifficulty)
+  const [gameState, setGameState] = useState<GameState>(
+    () =>
+      resumeSavedMoves<Move, GameState>('tictactoe', initialDifficulty, saved => replay(initialDifficulty, saved)) ??
+      createInitialGameState('pvc', initialDifficulty)
   )
+
+  // Keep an unfinished game so a reload does not lose it
+  useEffect(() => {
+    syncSavedMoves('tictactoe', gameState)
+  }, [gameState])
 
   const aiMoveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // True from the player's move until the opponent's reply lands
   const aiMoveScheduledRef = useRef(false)
-  // When the player last moved, so the reply can land no sooner than AI_REPLY_MIN_MS after it
+  // When the player last moved or a new game began, so the reply can land no sooner than AI_REPLY_MIN_MS after it
   const playerMovedAtRef = useRef(0)
 
   // Cleanup on unmount
@@ -60,19 +76,7 @@ export function useTicTacToeGame(initialDifficulty: Difficulty = 'medium') {
         setGameState((prevState) => {
           if (prevState.board !== board) return prevState
           try {
-            const newBoard = placeMark(prevState.board, position, 2)
-            const move: Move = { position, player: 2 }
-            const gameOver = checkGameOver(newBoard)
-            return {
-              ...prevState,
-              board: newBoard,
-              currentPlayer: 1,
-              status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
-              winner: gameOver.winner,
-              winningLine: gameOver.winningLine,
-              moveHistory: [...prevState.moveHistory, move],
-              lastMove: move,
-            }
+            return playMark(prevState, position)
           } catch {
             return prevState
           }
@@ -106,27 +110,7 @@ export function useTicTacToeGame(initialDifficulty: Difficulty = 'medium') {
       setGameState((prevState) => {
         if (prevState.board !== gameState.board) return prevState
         try {
-          // Save undo snapshot before player move (deep copy board)
-          const undoSnapshot: UndoSnapshot = {
-            board: prevState.board.map((r) => [...r]),
-            currentPlayer: prevState.currentPlayer,
-            moveHistory: [...prevState.moveHistory],
-            lastMove: prevState.lastMove,
-          }
-          const newBoard = placeMark(prevState.board, position, 1)
-          const move: Move = { position, player: 1 }
-          const gameOver = checkGameOver(newBoard)
-          return {
-            ...prevState,
-            board: newBoard,
-            currentPlayer: 2,
-            status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
-            winner: gameOver.winner,
-            winningLine: gameOver.winningLine,
-            moveHistory: [...prevState.moveHistory, move],
-            lastMove: move,
-            undoHistory: [...prevState.undoHistory, undoSnapshot],
-          }
+          return playMark(prevState, position)
         } catch {
           return prevState
         }
@@ -146,8 +130,11 @@ export function useTicTacToeGame(initialDifficulty: Difficulty = 'medium') {
     }
     aiMoveScheduledRef.current = false
 
-    setGameState(createInitialGameState('pvc', difficulty ?? gameState.difficulty))
-  }, [gameState.difficulty])
+    playerMovedAtRef.current = Date.now()
+    clearSavedMoves('tictactoe', gameState.difficulty)
+    const nextDifficulty = difficulty ?? gameState.difficulty
+    setGameState(createInitialGameState('pvc', nextDifficulty, nextStarter(gameState, nextDifficulty)))
+  }, [gameState])
 
   /**
    * Changes difficulty level

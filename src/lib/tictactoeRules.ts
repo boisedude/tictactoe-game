@@ -121,19 +121,53 @@ export function checkGameOver(board: Board): {
  */
 export function createInitialGameState(
   mode: 'pvp' | 'pvc' = 'pvc',
-  difficulty: 'easy' | 'medium' | 'hard' = 'medium'
+  difficulty: 'easy' | 'medium' | 'hard' = 'medium',
+  starter: Player = 1
 ): GameState {
   const board = createEmptyBoard()
 
   return {
     board,
-    currentPlayer: 1, // X (player) goes first
+    currentPlayer: starter,
     status: 'playing',
     winner: null,
     mode,
     difficulty,
     moveHistory: [],
     undoHistory: [], // Initialize empty undo history
+  }
+}
+
+/**
+ * Plays a mark for the side to move. The player's own moves can be undone, so
+ * the position before each one is kept. Throws if the square is taken.
+ */
+export function playMark(state: GameState, position: Position): GameState {
+  const player = state.currentPlayer
+  const board = placeMark(state.board, position, player)
+  const move: Move = { position, player }
+  const gameOver = checkGameOver(board)
+  return {
+    ...state,
+    board,
+    currentPlayer: getOpponent(player),
+    status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
+    winner: gameOver.winner,
+    winningLine: gameOver.winningLine,
+    moveHistory: [...state.moveHistory, move],
+    lastMove: move,
+    undoHistory:
+      player === 1
+        ? [
+            ...state.undoHistory,
+            {
+              board: state.board,
+              currentPlayer: player,
+              moveHistory: state.moveHistory,
+              lastMove: state.lastMove,
+            },
+          ]
+        : state.undoHistory,
   }
 }
 

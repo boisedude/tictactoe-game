@@ -84,7 +84,7 @@ function getSteps(opponent: string): TutorialStep[] {
     },
     {
       title: 'You play as X',
-      description: `You are X and ${opponent} plays O. X always goes first, which gives you a slight advantage.`,
+      description: `You are X and ${opponent} plays O. You start the first game; after that you take turns to start, because going first is an advantage.`,
       image: (
         <div className="flex items-center justify-center gap-6">
           <div className="text-center">
