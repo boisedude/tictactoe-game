@@ -141,7 +141,6 @@ function getSteps(opponent: string): TutorialStep[] {
 export function Tutorial({ open, opponentName, onClose, onComplete }: TutorialProps) {
   const tutorialSteps = getSteps(opponentName)
   const [currentStep, setCurrentStep] = useState(0)
-  const [dontShowAgain, setDontShowAgain] = useState(false)
   const step = tutorialSteps[currentStep]
   const isLastStep = currentStep === tutorialSteps.length - 1
 
@@ -160,20 +159,14 @@ export function Tutorial({ open, opponentName, onClose, onComplete }: TutorialPr
     }
   }
 
+  // However it is closed, the tutorial counts as seen and stays out of the way
   const handleSkip = () => {
     onComplete()
     onClose()
   }
 
-  const handleDontShowAgainChange = (checked: boolean) => {
-    setDontShowAgain(checked)
-    if (checked) {
-      onComplete() // Mark as completed so it won't show again
-    }
-  }
-
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog open={open} onOpenChange={handleSkip}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-xl">{step.title}</DialogTitle>
@@ -211,20 +204,6 @@ export function Tutorial({ open, opponentName, onClose, onComplete }: TutorialPr
               />
             ))}
           </div>
-        </div>
-
-        {/* Don't show again checkbox */}
-        <div className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            id="dontShowAgain"
-            checked={dontShowAgain}
-            onChange={(e) => handleDontShowAgainChange(e.target.checked)}
-            className="h-4 w-4 accent-[hsl(var(--primary))]"
-          />
-          <label htmlFor="dontShowAgain" className="flex min-h-11 flex-1 items-center text-sm text-muted-foreground">
-            Don't show this again
-          </label>
         </div>
 
         <DialogFooter className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:space-x-0">

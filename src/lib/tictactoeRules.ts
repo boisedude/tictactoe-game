@@ -3,7 +3,7 @@
  * Implements standard Tic-Tac-Toe rules on a 3x3 board
  */
 
-import type { Board, Player, Position, GameState } from '@/types/tictactoe.types'
+import type { Board, Player, Position, GameState, Move } from '@/types/tictactoe.types'
 import { BOARD_SIZE, WIN_PATTERNS } from '@/types/tictactoe.types'
 
 /**
@@ -180,4 +180,15 @@ export function countThreats(board: Board, player: Player): number {
   }
 
   return threats
+}
+
+/**
+ * True if the player had two marks and an open third square at any point in the game
+ */
+export function hadThreat(moves: Move[], player: Player): boolean {
+  const board = createEmptyBoard()
+  return moves.some(({ position, player: mover }) => {
+    board[position.row][position.col] = mover
+    return countThreats(board, player) > 0
+  })
 }

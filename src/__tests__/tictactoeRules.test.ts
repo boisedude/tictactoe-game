@@ -1,6 +1,7 @@
 // Unit tests for Tic-Tac-Toe game rules engine
 
 import {
+  hadThreat,
   createEmptyBoard,
   isValidPosition,
   isEmpty,
@@ -683,5 +684,19 @@ describe('tictactoeRules', () => {
         { row: 2, col: 0 },
       ])
     })
+  })
+})
+
+describe('hadThreat', () => {
+  const at = (row: number, col: number, player: 1 | 2) => ({ position: { row, col }, player })
+
+  it('sees an open two that was blocked later in the game', () => {
+    const moves = [at(2, 2, 1), at(0, 0, 2), at(1, 1, 1), at(0, 1, 2), at(0, 2, 1)]
+    expect(hadThreat(moves, 2)).toBe(true)
+  })
+
+  it('is false when the opponent never had two with an open third', () => {
+    const moves = [at(1, 1, 1), at(0, 0, 2), at(0, 1, 1), at(2, 2, 2), at(2, 1, 1)]
+    expect(hadThreat(moves, 2)).toBe(false)
   })
 })

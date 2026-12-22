@@ -24,8 +24,8 @@ import { useTicTacToeGame } from '@/hooks/useTicTacToeGame'
 import { useLeaderboard } from '@/hooks/useLeaderboard'
 import { useGameAudio } from '@/hooks/useGameAudio'
 import { useCharacterSelection, getInitialDifficulty, hasCharacterParam } from '@/hooks/useCharacterSelection'
-import { useBentleyStats } from '@/hooks/useBentleyStats'
-import { countThreats } from '@/lib/tictactoeRules'
+import { useOpponentRecord } from '@shared/useOpponentRecord'
+import { hadThreat } from '@/lib/tictactoeRules'
 import { getAIMove } from '@/lib/aiStrategies'
 import { ArrowLeftIcon, VolumeIcon, VolumeOffIcon, HelpIcon } from '@shared/icons'
 import { STORAGE_KEY_TUTORIAL_COMPLETED } from '@/lib/storageKeys'
@@ -49,7 +49,7 @@ export function TicTacToeGame() {
   const { character, changeCharacter } = useCharacterSelection(gameState.difficulty)
   const { stats, recordWin, recordLoss, recordDraw, updatePlayerName, resetStats } = useLeaderboard()
   const { playMarkPlace, playVictory, playDefeat, playDraw, isMuted, toggleMute } = useGameAudio()
-  const { recordBentleyWin, recordBentleyLoss, recordBentleyTie } = useBentleyStats()
+  const { wins, losses, addResult, resetRecord } = useOpponentRecord('tictactoe', character.id)
 
   const [showVictoryDialog, setShowVictoryDialog] = useState(false)
   // A hint belongs to the board it was asked for; a move, undo or new game
@@ -73,46 +73,39 @@ export function TicTacToeGame() {
       return false
     }
   })
-  // Record each finished game once: sound, stats, Bentley's tally.
+  // Record each finished game once: sound and stats.
   const recordedBoardRef = useRef<BoardType | null>(null)
   useEffect(() => {
     if (gameState.status === 'playing' || recordedBoardRef.current === gameState.board) return
     recordedBoardRef.current = gameState.board
-    const totalMoves = gameState.moveHistory.length
-    const isAgainstBentley = gameState.difficulty === 'hard'
-    // A perfect game: the opponent never had two in a row
-    const isPerfect = countThreats(gameState.board, 2) === 0
 
     if (gameState.status === 'won') {
       if (gameState.winner === 1) {
         playVictory()
-        recordWin(totalMoves, isPerfect)
-        if (isAgainstBentley) recordBentleyWin(totalMoves)
+        // A perfect game: the opponent never had an open two at any point
+        recordWin(gameState.moveHistory.filter(m => m.player === 1).length, !hadThreat(gameState.moveHistory, 2))
+        addResult('win')
       } else if (gameState.winner === 2) {
         playDefeat()
         recordLoss()
-        if (isAgainstBentley) recordBentleyLoss(totalMoves)
+        addResult('loss')
       }
     } else if (gameState.status === 'draw') {
       playDraw()
       recordDraw()
-      if (isAgainstBentley) recordBentleyTie(totalMoves)
     }
   }, [
     gameState.status,
     gameState.winner,
-    gameState.moveHistory.length,
+    gameState.moveHistory,
     gameState.board,
-    gameState.difficulty,
     playVictory,
     playDefeat,
     playDraw,
     recordWin,
     recordLoss,
     recordDraw,
-    recordBentleyWin,
-    recordBentleyLoss,
-    recordBentleyTie,
+    addResult,
   ])
 
   // The game-over dialog opens once the last mark and the winning stroke are drawn.
@@ -129,9 +122,13 @@ export function TicTacToeGame() {
     }
   }, [gameState.lastMove, playMarkPlace])
 
+  const [pendingDifficulty, setPendingDifficulty] = useState<Difficulty | null>(null)
+  const dialogOpen = showVictoryDialog || showLeaderboard || showTutorial || pendingDifficulty !== null
+
   // Keyboard shortcut for undo (U key)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (dialogOpen || event.ctrlKey || event.metaKey || event.altKey) return
       // Don't trigger if typing in an input field
       if (
         event.target instanceof HTMLInputElement ||
@@ -149,7 +146,7 @@ export function TicTacToeGame() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [canUndo, undoMove])
+  }, [dialogOpen, canUndo, undoMove])
 
   const handleNewGame = useCallback(() => {
     setShowVictoryDialog(false)
@@ -158,7 +155,6 @@ export function TicTacToeGame() {
 
   // Changing opponent always starts a fresh game, so a game cannot be
   // finished against a different opponent than it began with.
-  const [pendingDifficulty, setPendingDifficulty] = useState<Difficulty | null>(null)
   const switchOpponent = useCallback(
     (difficulty: Difficulty) => {
       setShowVictoryDialog(false)
@@ -270,7 +266,7 @@ export function TicTacToeGame() {
       <main className="arcade-stage">
         <div className="arcade-score" role="status" aria-live="polite">
           <div>
-            <strong>{stats.wins}</strong>
+            <strong>{wins}</strong>
             You
           </div>
           <div className="arcade-turn" data-active={turnActive}>
@@ -279,7 +275,7 @@ export function TicTacToeGame() {
           <div className="arcade-player">
             <img className="arcade-avatar" data-character={character.id} src={character.avatar} alt="" />
             <div>
-              <strong>{stats.losses}</strong>
+              <strong>{losses}</strong>
               {opponent}
             </div>
           </div>
@@ -359,7 +355,10 @@ export function TicTacToeGame() {
           stats={stats}
           onClose={() => setShowLeaderboard(false)}
           onUpdatePlayerName={updatePlayerName}
-          onResetStats={resetStats}
+          onResetStats={() => {
+            resetStats()
+            resetRecord()
+          }}
         />
       )}
 

@@ -55,9 +55,9 @@ export const Cell = memo(function Cell({
       className={cn('ttt-cell', canInteract && 'ttt-cell-open', isLastPlaced && 'ttt-cell-last')}
       data-hint={isHint || undefined}
       onClick={handleClick}
-      disabled={disabled || value !== null}
+      // Not the disabled attribute: that would drop keyboard focus after every move
+      aria-disabled={!canInteract}
       aria-label={ariaLabel}
-      aria-pressed={value !== null}
       data-row={row}
       data-col={col}
     >

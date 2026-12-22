@@ -94,7 +94,7 @@ export const Board = memo(function Board({
           </g>
         </svg>
 
-        <div className="ttt-cells" role="grid" aria-label="Tic-tac-toe board, 3 by 3 grid">
+        <div className="ttt-cells" role="group" aria-label="Tic-tac-toe board, 3 by 3 grid">
           {board.map((row, rowIndex) =>
             row.map((cell, colIndex) => (
               <Cell
